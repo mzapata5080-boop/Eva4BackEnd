@@ -4,7 +4,7 @@ import tempfile
 from datetime import timedelta
 from PIL import Image
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db.models import ProtectedError
@@ -230,3 +230,30 @@ class CatalogoTests(TestCase):
         self.assertGreaterEqual(TorneoTCG.objects.count(), 9)
         self.assertTrue(User.objects.filter(username="admin", is_superuser=True).exists())
         self.assertTrue(User.objects.filter(username="jugador1").exists())
+        consultor = User.objects.get(username="consultor")
+        self.assertTrue(consultor.is_staff)
+        self.assertFalse(consultor.is_superuser)
+        grupo = Group.objects.get(name="Consultores de Catalogo")
+        self.assertEqual(
+            set(grupo.permissions.values_list("codename", flat=True)),
+            {"view_franquiciatcg", "view_torneotcg"},
+        )
+        self.assertEqual(
+            set(consultor.groups.values_list("name", flat=True)),
+            {grupo.name},
+        )
+
+    def test_consultor_solo_puede_visualizar_en_admin(self):
+        call_command("poblar_datos")
+        self.client.login(username="consultor", password="consultor123")
+
+        listado = self.client.get(reverse("admin:catalogo_torneotcg_changelist"))
+        crear = self.client.get(reverse("admin:catalogo_torneotcg_add"))
+        torneo = TorneoTCG.objects.first()
+        editar = self.client.get(
+            reverse("admin:catalogo_torneotcg_change", args=[torneo.pk])
+        )
+
+        self.assertEqual(listado.status_code, 200)
+        self.assertEqual(crear.status_code, 403)
+        self.assertEqual(editar.status_code, 403)

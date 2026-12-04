@@ -1,5 +1,5 @@
 from django.core.management.base import BaseCommand
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Group, Permission, User
 from django.utils import timezone
 from datetime import timedelta
 from apps.catalogo.models import FranquiciaTCG, TorneoTCG
@@ -17,6 +17,33 @@ class Command(BaseCommand):
         if not User.objects.filter(username="jugador1").exists():
             User.objects.create_user("jugador1", "jugador1@tcgleague.cl", "jugador123", first_name="Pedro", last_name="Soto")
             self.stdout.write(self.style.SUCCESS("OK: Usuario estándar 'jugador1' creado."))
+
+        # 1.1 Crear un usuario staff sin privilegios de superusuario.
+        # El grupo solo permite consultar los modelos desde el Admin.
+        grupo_consulta, _ = Group.objects.get_or_create(name="Consultores de Catalogo")
+        permisos_consulta = Permission.objects.filter(
+            codename__in=("view_franquiciatcg", "view_torneotcg"),
+        )
+        grupo_consulta.permissions.set(permisos_consulta)
+
+        consultor, creado = User.objects.get_or_create(
+            username="consultor",
+            defaults={
+                "email": "consultor@tcgleague.cl",
+                "first_name": "Usuario",
+                "last_name": "Consultor",
+                "is_staff": True,
+                "is_superuser": False,
+            },
+        )
+        if creado:
+            consultor.set_password("consultor123")
+            consultor.save(update_fields=["password"])
+        consultor.is_staff = True
+        consultor.is_superuser = False
+        consultor.groups.set([grupo_consulta])
+        consultor.save(update_fields=["is_staff", "is_superuser"])
+        self.stdout.write(self.style.SUCCESS("OK: Usuario limitado 'consultor' creado/configurado."))
 
         # 2. Crear Franquicias de Contexto
         franquicias_data = [

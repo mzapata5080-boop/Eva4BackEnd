@@ -1,9 +1,9 @@
 from django.contrib import admin
 from .models import FranquiciaTCG, TorneoTCG
 
-admin.site.site_header = "TCG League Master - Panel de Control Operativo"
-admin.site.site_title = "TCG League Admin"
-admin.site.index_title = "Gestión de Torneos, Formatos y Jugadores"
+admin.site.site_header = "TCG League Master - Panel de Administración"
+admin.site.site_title = "Administración TCG League Master"
+admin.site.index_title = "Bienvenido al panel de administración de TCG League Master"
 
 
 @admin.register(FranquiciaTCG)
