@@ -268,7 +268,7 @@ class CatalogoTests(TestCase):
 
         # Usuario anónimo bloqueado
         resp_anon = self.client.get("/api/torneos/")
-        self.assertEqual(resp_anon.status_code, 403)
+        self.assertEqual(resp_anon.status_code, 401)
 
         # Usuario sin permisos de grupo bloqueado incluso en GET
         self.client.login(username="jugador1", password="jugador123")
@@ -299,6 +299,46 @@ class CatalogoTests(TestCase):
         )
         self.assertEqual(
             self.client.delete(f"/api/torneos/{torneo.pk}/").status_code,
+            403,
+        )
+
+    def test_api_jwt_emite_renueva_y_valida_token_segun_permisos(self):
+        call_command("poblar_datos")
+
+        for url in ("/api/torneos/", "/api/franquicias/"):
+            self.assertEqual(self.client.get(url).status_code, 401)
+            self.assertEqual(
+                self.client.get(url, HTTP_AUTHORIZATION="Bearer invalido").status_code,
+                401,
+            )
+
+        respuesta = self.client.post(
+            "/api/token/",
+            {"username": "consultor", "password": "consultor123"},
+            content_type="application/json",
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        tokens = respuesta.json()
+        renovacion = self.client.post(
+            "/api/token/refresh/",
+            {"refresh": tokens["refresh"]},
+            content_type="application/json",
+        )
+        self.assertEqual(renovacion.status_code, 200)
+
+        for token in (tokens["access"], renovacion.json()["access"]):
+            for url in ("/api/torneos/", "/api/franquicias/"):
+                self.assertEqual(
+                    self.client.get(url, HTTP_AUTHORIZATION=f"Bearer {token}").status_code,
+                    200,
+                )
+        self.assertEqual(
+            self.client.post(
+                "/api/torneos/",
+                {},
+                content_type="application/json",
+                HTTP_AUTHORIZATION=f"Bearer {tokens['access']}",
+            ).status_code,
             403,
         )
 
