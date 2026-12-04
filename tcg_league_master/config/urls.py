@@ -9,6 +9,8 @@ urlpatterns = [
     path('torneos/', include('apps.catalogo.urls')),
     path('inscripciones/', include('apps.inscripcion.urls')),
     path('usuarios/', include('apps.usuarios.urls')),
+    path('api/', include('apps.catalogo.api_urls')),
+    path('api-auth/', include('rest_framework.urls')),
 ]
 
 if settings.DEBUG:

@@ -3,8 +3,12 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.paginator import Paginator
 from django.db.models import Count, ProtectedError, Q
+from rest_framework import status, viewsets
+from rest_framework.response import Response
 from .models import TorneoTCG, FranquiciaTCG
 from .forms import FranquiciaTCGForm, TorneoTCGForm
+from .permissions import StrictDjangoModelPermissions
+from .serializer import FranquiciaTCGSerializer, TorneoTCGSerializer
 
 
 def es_staff_o_admin(user):
@@ -280,3 +284,39 @@ def franquicia_eliminar(request, pk):
         'franquicia': franquicia,
         'torneos_asociados': torneos_asociados,
     })
+
+
+# ==============================================================================
+# API RESTful con Django REST Framework (ViewSets)
+# ==============================================================================
+
+class FranquiciaTCGViewSet(viewsets.ModelViewSet):
+    """API CRUD para gestionar FranquiciaTCG en formato JSON."""
+
+    queryset = FranquiciaTCG.objects.all().order_by('nombre')
+    serializer_class = FranquiciaTCGSerializer
+    permission_classes = [StrictDjangoModelPermissions]
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        try:
+            self.perform_destroy(instance)
+        except ProtectedError:
+            return Response(
+                {
+                    'detail': (
+                        f"No es posible eliminar '{instance.nombre}' porque tiene "
+                        "torneos asociados protegidos por integridad referencial."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TorneoTCGViewSet(viewsets.ModelViewSet):
+    """API CRUD para gestionar TorneoTCG en formato JSON."""
+
+    queryset = TorneoTCG.objects.select_related('franquicia').all().order_by('fecha_evento')
+    serializer_class = TorneoTCGSerializer
+    permission_classes = [StrictDjangoModelPermissions]

@@ -250,10 +250,127 @@ class CatalogoTests(TestCase):
         listado = self.client.get(reverse("admin:catalogo_torneotcg_changelist"))
         crear = self.client.get(reverse("admin:catalogo_torneotcg_add"))
         torneo = TorneoTCG.objects.first()
-        editar = self.client.get(
+        editar_get = self.client.get(
             reverse("admin:catalogo_torneotcg_change", args=[torneo.pk])
+        )
+        editar_post = self.client.post(
+            reverse("admin:catalogo_torneotcg_change", args=[torneo.pk]),
+            {"nombre": "Intento de cambio"},
         )
 
         self.assertEqual(listado.status_code, 200)
         self.assertEqual(crear.status_code, 403)
-        self.assertEqual(editar.status_code, 403)
+        self.assertEqual(editar_get.status_code, 200)
+        self.assertEqual(editar_post.status_code, 403)
+
+    def test_api_restriccion_permisos_consultor_y_jugador(self):
+        call_command("poblar_datos")
+
+        # Usuario anónimo bloqueado
+        resp_anon = self.client.get("/api/torneos/")
+        self.assertEqual(resp_anon.status_code, 403)
+
+        # Usuario sin permisos de grupo bloqueado incluso en GET
+        self.client.login(username="jugador1", password="jugador123")
+        resp_jug = self.client.get("/api/torneos/")
+        self.assertEqual(resp_jug.status_code, 403)
+
+        # Usuario consultor (grupo con view_*) puede leer (GET), pero no mutar (POST/PUT/PATCH/DELETE)
+        self.client.login(username="consultor", password="consultor123")
+        self.assertEqual(self.client.get("/api/torneos/").status_code, 200)
+        self.assertEqual(self.client.get("/api/franquicias/").status_code, 200)
+
+        torneo = TorneoTCG.objects.first()
+        self.assertEqual(
+            self.client.post(
+                "/api/torneos/",
+                {"codigo": "API-01", "nombre": "No permitido"},
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(
+                f"/api/torneos/{torneo.pk}/",
+                {"nombre": "Cambio denegado"},
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.delete(f"/api/torneos/{torneo.pk}/").status_code,
+            403,
+        )
+
+    def test_api_crud_completo_admin(self):
+        call_command("poblar_datos")
+        self.client.login(username="admin", password="admin")
+
+        # POST (Create) Franquicia
+        resp_f_post = self.client.post(
+            "/api/franquicias/",
+            {
+                "nombre": "Digimon Card Game",
+                "editorial": "Bandai",
+                "descripcion": "Juego TCG Digimon.",
+                "activo": True,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(resp_f_post.status_code, 201)
+        franq_id = resp_f_post.json()["id"]
+
+        # POST (Create) Torneo
+        resp_t_post = self.client.post(
+            "/api/torneos/",
+            {
+                "codigo": "DGM-001",
+                "nombre": "Torneo Digimon API",
+                "franquicia": franq_id,
+                "formato": "Standard",
+                "fecha_evento": "2026-12-28T16:00:00Z",
+                "lugar": "La Ira (Chillán)",
+                "precio_inscripcion": "5000",
+                "cupos_maximos": 16,
+                "cupos_disponibles": 12,
+                "estado": "programado",
+                "destacado": False,
+                "activo": True,
+            },
+            content_type="application/json",
+        )
+        self.assertEqual(resp_t_post.status_code, 201)
+        torneo_id = resp_t_post.json()["id"]
+
+        # GET (Read)
+        resp_t_get = self.client.get(f"/api/torneos/{torneo_id}/")
+        self.assertEqual(resp_t_get.status_code, 200)
+        self.assertEqual(resp_t_get.json()["franquicia_nombre"], "Digimon Card Game")
+
+        # PATCH (Partial Update)
+        resp_t_patch = self.client.patch(
+            f"/api/torneos/{torneo_id}/",
+            {"cupos_disponibles": 10},
+            content_type="application/json",
+        )
+        self.assertEqual(resp_t_patch.status_code, 200)
+        self.assertEqual(resp_t_patch.json()["cupos_disponibles"], 10)
+
+        # PUT (Full Update)
+        payload_put = resp_t_patch.json()
+        payload_put["nombre"] = "Torneo Digimon API Actualizado"
+        resp_t_put = self.client.put(
+            f"/api/torneos/{torneo_id}/",
+            payload_put,
+            content_type="application/json",
+        )
+        self.assertEqual(resp_t_put.status_code, 200)
+        self.assertEqual(resp_t_put.json()["nombre"], "Torneo Digimon API Actualizado")
+
+        # PROTECT en Franquicia con torneo asociado -> 409 Conflict
+        resp_f_protect = self.client.delete(f"/api/franquicias/{franq_id}/")
+        self.assertEqual(resp_f_protect.status_code, 409)
+
+        # DELETE (Delete) Torneo y luego Franquicia
+        self.assertEqual(self.client.delete(f"/api/torneos/{torneo_id}/").status_code, 204)
+        self.assertEqual(self.client.delete(f"/api/franquicias/{franq_id}/").status_code, 204)

@@ -51,7 +51,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    
+    'rest_framework',
+
     # Apps del proyecto
     'apps.core',
     'apps.catalogo',
@@ -151,6 +152,17 @@ LOGOUT_REDIRECT_URL = 'core:inicio'
 # Compatibilidad de etiquetas Django Messages con clases Bootstrap 5
 MESSAGE_TAGS = {
     messages.ERROR: 'danger',
+}
+
+# Configuración de Django REST Framework
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.SessionAuthentication',
+        'rest_framework.authentication.BasicAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'apps.catalogo.permissions.StrictDjangoModelPermissions',
+    ],
 }
 
 
