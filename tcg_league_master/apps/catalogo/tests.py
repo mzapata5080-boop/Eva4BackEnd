@@ -414,3 +414,43 @@ class CatalogoTests(TestCase):
         # DELETE (Delete) Torneo y luego Franquicia
         self.assertEqual(self.client.delete(f"/api/torneos/{torneo_id}/").status_code, 204)
         self.assertEqual(self.client.delete(f"/api/franquicias/{franq_id}/").status_code, 204)
+
+    def test_jwt_token_y_acceso_api(self):
+        call_command("poblar_datos")
+
+        # Sin token JWT -> acceso denegado (401 Unauthorized)
+        resp_sin_token = self.client.get("/api/torneos/")
+        self.assertEqual(resp_sin_token.status_code, 401)
+
+        # Obtener par de tokens para usuario consultor
+        resp_token = self.client.post(
+            "/api/token/",
+            {"username": "consultor", "password": "consultor123"},
+            content_type="application/json",
+        )
+        self.assertEqual(resp_token.status_code, 200)
+        tokens = resp_token.json()
+        self.assertIn("access", tokens)
+        self.assertIn("refresh", tokens)
+
+        # Consumir API con Bearer token (GET permitido para consultor, POST denegado 403)
+        headers = {"HTTP_AUTHORIZATION": f"Bearer {tokens['access']}"}
+        self.assertEqual(self.client.get("/api/torneos/", **headers).status_code, 200)
+        self.assertEqual(
+            self.client.post(
+                "/api/torneos/",
+                {"codigo": "JWT-01", "nombre": "Bloqueado"},
+                content_type="application/json",
+                **headers,
+            ).status_code,
+            403,
+        )
+
+        # Refrescar access token
+        resp_refresh = self.client.post(
+            "/api/token/refresh/",
+            {"refresh": tokens["refresh"]},
+            content_type="application/json",
+        )
+        self.assertEqual(resp_refresh.status_code, 200)
+        self.assertIn("access", resp_refresh.json())

@@ -1,0 +1,343 @@
+{% extends 'base.html' %}
+
+{% block title %}Cliente API REST + JWT | TCG League Master{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">
+            <i class="bi bi-braces-asterisk text-warning me-2"></i>Consumo Front End de la API REST + JWT
+        </h2>
+        <p class="text-muted mb-0">
+            Interfaz JavaScript (<code>fetch</code>) conectada a <code>/api/token/</code> y <code>/api/torneos/</code> (GET, POST, PATCH, DELETE).
+        </p>
+    </div>
+    <span id="jwt-status-badge" class="badge bg-danger fs-6 px-3 py-2">
+        <i class="bi bi-lock-fill me-1"></i>Sin Token JWT
+    </span>
+</div>
+
+<div class="row g-4">
+    <!-- Columna izquierda: Login JWT + Crear Torneo (POST) -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-key-fill text-warning me-2"></i>1. Autenticación JWT (<code>POST /api/token/</code>)</h5>
+            <form id="jwt-login-form" class="row g-2">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="jwt-username">Usuario</label>
+                    <input type="text" id="jwt-username" class="form-control form-control-sm" value="admin" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="jwt-password">Contraseña</label>
+                    <input type="password" id="jwt-password" class="form-control form-control-sm" value="admin" required>
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2 mt-3">
+                    <button type="submit" class="btn btn-warning btn-sm fw-bold">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>Obtener Token JWT
+                    </button>
+                    <button type="button" id="btn-usar-consultor" class="btn btn-outline-light btn-sm">
+                        Usar Consultor (Solo GET)
+                    </button>
+                    <button type="button" id="btn-cerrar-jwt" class="btn btn-outline-danger btn-sm">
+                        Limpiar Token
+                    </button>
+                </div>
+            </form>
+            <div class="mt-3">
+                <small class="text-muted d-block">Token Access (preview):</small>
+                <code id="jwt-preview" class="d-block text-truncate small text-warning">No autenticado</code>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-plus-circle-fill text-warning me-2"></i>2. Crear Torneo (<code>POST /api/torneos/</code>)</h5>
+            <form id="crear-torneo-form" class="row g-2">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold" for="api-codigo">Código</label>
+                    <input type="text" id="api-codigo" class="form-control form-control-sm" placeholder="API-TCG-01" required>
+                </div>
+                <div class="col-md-7">
+                    <label class="form-label small fw-semibold" for="api-nombre">Nombre del Torneo</label>
+                    <input type="text" id="api-nombre" class="form-control form-control-sm" placeholder="Torneo Demo API" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="api-franquicia">Franquicia</label>
+                    <select id="api-franquicia" class="form-select form-select-sm" required>
+                        <option value="">Cargue franquicias con JWT...</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="api-formato">Formato</label>
+                    <input type="text" id="api-formato" class="form-control form-control-sm" value="Standard" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="api-fecha">Fecha Evento</label>
+                    <input type="datetime-local" id="api-fecha" class="form-control form-control-sm" value="2026-12-30T16:00" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold" for="api-lugar">Sede</label>
+                    <input type="text" id="api-lugar" class="form-control form-control-sm" value="La Ira (Chillán)" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="api-precio">Tarifa (CLP)</label>
+                    <input type="number" id="api-precio" class="form-control form-control-sm" value="5000" min="0" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="api-max">Cupos Máx.</label>
+                    <input type="number" id="api-max" class="form-control form-control-sm" value="16" min="4" required>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold" for="api-disp">Disponibles</label>
+                    <input type="number" id="api-disp" class="form-control form-control-sm" value="16" min="0" required>
+                </div>
+                <div class="col-12 d-grid mt-3">
+                    <button type="submit" class="btn btn-warning btn-sm fw-bold">
+                        <i class="bi bi-send-fill me-1"></i>Enviar POST /api/torneos/
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Columna derecha: Listado GET + PATCH + DELETE + Consola JSON -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h5 class="fw-bold mb-0"><i class="bi bi-table text-warning me-2"></i>3. Torneos desde API (<code>GET / PATCH / DELETE</code>)</h5>
+                <button type="button" id="btn-cargar-torneos" class="btn btn-warning btn-sm fw-bold">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Consultar GET /api/torneos/
+                </button>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Código</th>
+                            <th>Torneo</th>
+                            <th>Franquicia</th>
+                            <th>Cupos</th>
+                            <th class="text-end">Acciones API</th>
+                        </tr>
+                    </thead>
+                    <tbody id="api-torneos-body">
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">
+                                Haz clic en <strong>Consultar GET /api/torneos/</strong> para consumir la API.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0"><i class="bi bi-terminal text-warning me-2"></i>Última Respuesta HTTP / JSON</h6>
+                <span id="http-status-badge" class="badge bg-secondary">Esperando petición</span>
+            </div>
+            <pre id="api-json-output" class="bg-dark text-light p-3 rounded-3 small mb-0" style="max-height: 240px; overflow-y: auto;">{}</pre>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    let accessToken = sessionStorage.getItem('tcg_jwt_access') || '';
+
+    const statusBadge = document.getElementById('jwt-status-badge');
+    const jwtPreview = document.getElementById('jwt-preview');
+    const httpStatusBadge = document.getElementById('http-status-badge');
+    const jsonOutput = document.getElementById('api-json-output');
+    const torneosBody = document.getElementById('api-torneos-body');
+    const franquiciaSelect = document.getElementById('api-franquicia');
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = String(text ?? '');
+        return div.innerHTML;
+    }
+
+    function actualizarEstadoJWT() {
+        if (accessToken) {
+            statusBadge.className = 'badge bg-success fs-6 px-3 py-2';
+            statusBadge.innerHTML = '<i class="bi bi-unlock-fill me-1"></i>JWT Activo';
+            jwtPreview.textContent = accessToken;
+        } else {
+            statusBadge.className = 'badge bg-danger fs-6 px-3 py-2';
+            statusBadge.innerHTML = '<i class="bi bi-lock-fill me-1"></i>Sin Token JWT';
+            jwtPreview.textContent = 'No autenticado';
+        }
+    }
+
+    function mostrarRespuesta(status, data) {
+        httpStatusBadge.textContent = `HTTP ${status}`;
+        httpStatusBadge.className = status >= 200 && status < 300
+            ? 'badge bg-success'
+            : (status === 401 || status === 403 ? 'badge bg-danger' : 'badge bg-warning text-dark');
+        jsonOutput.textContent = JSON.stringify(data, null, 2);
+    }
+
+    function authHeaders(extra = {}) {
+        const headers = { ...extra };
+        if (accessToken) {
+            headers['Authorization'] = `Bearer ${accessToken}`;
+        }
+        return headers;
+    }
+
+    async function cargarFranquicias() {
+        const resp = await fetch('/api/franquicias/', { headers: authHeaders() });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        franquiciaSelect.innerHTML = data.map(
+            f => `<option value="${f.id}">${escapeHtml(f.nombre)}</option>`
+        ).join('');
+    }
+
+    async function cargarTorneos() {
+        const resp = await fetch('/api/torneos/', { headers: authHeaders() });
+        const data = await resp.json().catch(() => ({}));
+        mostrarRespuesta(resp.status, data);
+
+        if (!resp.ok) {
+            torneosBody.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-3">Acceso denegado (HTTP ${resp.status}). Obtén un token JWT válido.</td></tr>`;
+            return;
+        }
+
+        if (!Array.isArray(data) || data.length === 0) {
+            torneosBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No hay torneos registrados.</td></tr>';
+            return;
+        }
+
+        torneosBody.innerHTML = data.map(t => `
+            <tr>
+                <td><span class="badge bg-dark text-warning border border-warning">${escapeHtml(t.codigo)}</span></td>
+                <td><strong>${escapeHtml(t.nombre)}</strong><br><small class="text-muted">${escapeHtml(t.lugar)}</small></td>
+                <td>${escapeHtml(t.franquicia_nombre)}</td>
+                <td><span class="fw-bold">${t.cupos_disponibles}</span> / ${t.cupos_maximos}</td>
+                <td class="text-end">
+                    <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-warning btn-patch-cupo" data-id="${t.id}" data-disp="${t.cupos_disponibles}" data-max="${t.cupos_maximos}" title="Actualizar cupos con PATCH">
+                            PATCH
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-delete-torneo" data-id="${t.id}" title="Eliminar con DELETE">
+                            DELETE
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    document.getElementById('jwt-login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('jwt-username').value.trim();
+        const password = document.getElementById('jwt-password').value;
+
+        const resp = await fetch('/api/token/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        mostrarRespuesta(resp.status, data);
+
+        if (resp.ok && data.access) {
+            accessToken = data.access;
+            sessionStorage.setItem('tcg_jwt_access', accessToken);
+            actualizarEstadoJWT();
+            await cargarFranquicias();
+            await cargarTorneos();
+        }
+    });
+
+    document.getElementById('btn-usar-consultor').addEventListener('click', () => {
+        document.getElementById('jwt-username').value = 'consultor';
+        document.getElementById('jwt-password').value = 'consultor123';
+    });
+
+    document.getElementById('btn-cerrar-jwt').addEventListener('click', () => {
+        accessToken = '';
+        sessionStorage.removeItem('tcg_jwt_access');
+        actualizarEstadoJWT();
+        mostrarRespuesta(0, { detail: 'Token JWT eliminado del cliente.' });
+    });
+
+    document.getElementById('btn-cargar-torneos').addEventListener('click', async () => {
+        await cargarFranquicias();
+        await cargarTorneos();
+    });
+
+    document.getElementById('crear-torneo-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+            codigo: document.getElementById('api-codigo').value.trim(),
+            nombre: document.getElementById('api-nombre').value.trim(),
+            franquicia: Number(document.getElementById('api-franquicia').value),
+            formato: document.getElementById('api-formato').value.trim(),
+            fecha_evento: document.getElementById('api-fecha').value,
+            lugar: document.getElementById('api-lugar').value.trim(),
+            precio_inscripcion: document.getElementById('api-precio').value,
+            cupos_maximos: Number(document.getElementById('api-max').value),
+            cupos_disponibles: Number(document.getElementById('api-disp').value),
+            estado: 'programado',
+            destacado: false,
+            activo: true,
+        };
+
+        const resp = await fetch('/api/torneos/', {
+            method: 'POST',
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(payload),
+        });
+        const data = await resp.json().catch(() => ({}));
+        mostrarRespuesta(resp.status, data);
+
+        if (resp.ok) {
+            document.getElementById('api-codigo').value = '';
+            document.getElementById('api-nombre').value = '';
+            await cargarTorneos();
+        }
+    });
+
+    torneosBody.addEventListener('click', async (e) => {
+        const patchBtn = e.target.closest('.btn-patch-cupo');
+        if (patchBtn) {
+            const id = patchBtn.dataset.id;
+            const disp = Number(patchBtn.dataset.disp);
+            const max = Number(patchBtn.dataset.max);
+            const nuevoCupo = disp > 0 ? disp - 1 : max;
+
+            const resp = await fetch(`/api/torneos/${id}/`, {
+                method: 'PATCH',
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ cupos_disponibles: nuevoCupo }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            mostrarRespuesta(resp.status, data);
+            if (resp.ok) await cargarTorneos();
+            return;
+        }
+
+        const delBtn = e.target.closest('.btn-delete-torneo');
+        if (delBtn) {
+            const id = delBtn.dataset.id;
+            const resp = await fetch(`/api/torneos/${id}/`, {
+                method: 'DELETE',
+                headers: authHeaders(),
+            });
+            const data = resp.status === 204 ? { detail: `Torneo #${id} eliminado.` } : await resp.json().catch(() => ({}));
+            mostrarRespuesta(resp.status, data);
+            if (resp.ok) await cargarTorneos();
+        }
+    });
+
+    actualizarEstadoJWT();
+    if (accessToken) {
+        cargarFranquicias();
+        cargarTorneos();
+    }
+})();
+</script>
+{% endblock %}

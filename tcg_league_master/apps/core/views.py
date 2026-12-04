@@ -51,3 +51,8 @@ def nosotros(request):
     """Información institucional, reglamento y sedes de la liga"""
     franquicias = FranquiciaTCG.objects.filter(activo=True)
     return render(request, 'core/nosotros.html', {'franquicias': franquicias})
+
+
+def cliente_api(request):
+    """Interfaz Front End (HTML + Fetch JS) que consume la API RESTful con JWT"""
+    return render(request, 'core/cliente_api.html')
