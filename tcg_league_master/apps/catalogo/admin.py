@@ -9,9 +9,18 @@ admin.site.index_title = "Gestión de Torneos, Formatos y Jugadores"
 @admin.register(FranquiciaTCG)
 class FranquiciaTCGAdmin(admin.ModelAdmin):
     list_display = ('nombre', 'editorial', 'slug', 'activo', 'creado_en')
+    list_filter = ('activo', 'creado_en')
     search_fields = ('nombre', 'editorial', 'descripcion')
     prepopulated_fields = {'slug': ('nombre',)}
     list_editable = ('activo',)
+    fieldsets = (
+        ('Información de la Franquicia', {
+            'fields': ('nombre', 'slug', 'editorial', 'descripcion')
+        }),
+        ('Imagen y Estado', {
+            'fields': ('logo', 'activo')
+        }),
+    )
 
 
 @admin.register(TorneoTCG)
@@ -34,6 +43,6 @@ class TorneoTCGAdmin(admin.ModelAdmin):
             'fields': ('fecha_evento', 'lugar', 'precio_inscripcion', 'cupos_maximos', 'cupos_disponibles')
         }),
         ('Estado Operativo y Presentación', {
-            'fields': ('estado', 'destacado', 'activo')
+            'fields': ('afiche', 'estado', 'destacado', 'activo')
         }),
     )

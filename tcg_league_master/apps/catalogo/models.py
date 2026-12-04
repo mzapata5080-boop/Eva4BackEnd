@@ -10,6 +10,7 @@ class FranquiciaTCG(models.Model):
     slug = models.SlugField(max_length=120, unique=True, blank=True)
     editorial = models.CharField(max_length=100, verbose_name="Editorial / Creador (Ej: Wizards of the Coast, Nintendo)")
     descripcion = models.TextField(blank=True, verbose_name="Reglamento General o Descripción")
+    logo = models.ImageField(upload_to='franquicias/', blank=True, null=True, verbose_name="Logo Oficial")
     activo = models.BooleanField(default=True, verbose_name="¿Franquicia Activa?")
     creado_en = models.DateTimeField(auto_now_add=True)
 
@@ -75,6 +76,7 @@ class TorneoTCG(models.Model):
     cupos_disponibles = models.PositiveIntegerField(verbose_name="Cupos Disponibles")
     
     estado = models.CharField(max_length=20, choices=ESTADOS_OPERATIVOS, default='programado', verbose_name="Estado Operativo")
+    afiche = models.ImageField(upload_to='torneos/', blank=True, null=True, verbose_name="Afiche / Banner del Evento")
     destacado = models.BooleanField(default=False, verbose_name="¿Evento Destacado / Major?")
     activo = models.BooleanField(default=True, verbose_name="¿Publicado / Visible?")
     

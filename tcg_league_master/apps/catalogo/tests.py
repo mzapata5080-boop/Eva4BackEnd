@@ -1,3 +1,232 @@
-from django.test import TestCase
+import io
+import shutil
+import tempfile
+from datetime import timedelta
+from PIL import Image
 
-# Create your tests here.
+from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.db.models import ProtectedError
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from .forms import FranquiciaTCGForm, TorneoTCGForm
+from .models import FranquiciaTCG, TorneoTCG
+
+
+def generar_imagen_prueba(nombre="test.png", formato="PNG", size=(20, 20)):
+    buffer = io.BytesIO()
+    img = Image.new("RGB", size, color=(255, 203, 5))
+    img.save(buffer, format=formato)
+    buffer.seek(0)
+    return SimpleUploadedFile(nombre, buffer.read(), content_type=f"image/{formato.lower()}")
+
+
+class CatalogoTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.temp_media = tempfile.mkdtemp()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.temp_media, ignore_errors=True)
+        super().tearDownClass()
+
+    def setUp(self):
+        self.staff_user = User.objects.create_user(
+            username="juez", password="password123", is_staff=True
+        )
+        self.player_user = User.objects.create_user(
+            username="jugador", password="password123", is_staff=False
+        )
+        self.franquicia = FranquiciaTCG.objects.create(
+            nombre="Pokémon TCG",
+            editorial="The Pokémon Company",
+            descripcion="Torneos oficiales Pokémon.",
+        )
+        ahora = timezone.now()
+        for idx in range(1, 9):
+            TorneoTCG.objects.create(
+                codigo=f"PKM-00{idx}",
+                nombre=f"Torneo Liga #{idx}",
+                franquicia=self.franquicia,
+                formato="Standard",
+                fecha_evento=ahora + timedelta(days=idx),
+                lugar="La Ira (Chillán)",
+                precio_inscripcion=5000 + idx * 500,
+                cupos_maximos=20,
+                cupos_disponibles=15,
+                activo=True,
+            )
+
+    def test_modelo_protect_y_campos_multimedia(self):
+        self.assertTrue(hasattr(TorneoTCG, "afiche"))
+        self.assertTrue(hasattr(FranquiciaTCG, "logo"))
+        with self.assertRaises(ProtectedError):
+            self.franquicia.delete()
+
+    def test_catalogo_paginacion_filtros_y_busqueda(self):
+        resp_p1 = self.client.get(reverse("catalogo:lista"))
+        self.assertEqual(resp_p1.status_code, 200)
+        self.assertEqual(len(resp_p1.context["torneos"]), 6)
+        self.assertEqual(resp_p1.context["total_resultados"], 8)
+        self.assertTrue(resp_p1.context["page_obj"].has_next())
+
+        resp_p2 = self.client.get(reverse("catalogo:lista"), {"page": 2})
+        self.assertEqual(resp_p2.status_code, 200)
+        self.assertEqual(len(resp_p2.context["torneos"]), 2)
+
+        resp_q = self.client.get(reverse("catalogo:lista"), {"q": "PKM-007"})
+        self.assertEqual(resp_q.context["total_resultados"], 1)
+        self.assertContains(resp_q, "Torneo Liga #7")
+
+    def test_acceso_restringido_a_staff(self):
+        self.client.login(username="jugador", password="password123")
+        for url_name in ("catalogo:gestion", "catalogo:crear", "catalogo:franquicia_gestion", "catalogo:franquicia_crear"):
+            resp = self.client.get(reverse(url_name))
+            self.assertEqual(resp.status_code, 302)
+
+    def test_torneo_form_render_enctype_y_validacion(self):
+        self.client.login(username="juez", password="password123")
+        resp = self.client.get(reverse("catalogo:crear"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'enctype="multipart/form-data"')
+
+        form_invalido = TorneoTCGForm(
+            data={
+                "codigo": "ab",
+                "nombre": "Torneo Test",
+                "franquicia": self.franquicia.id,
+                "formato": "Standard",
+                "fecha_evento": "2026-12-20T15:00",
+                "lugar": "La Ira",
+                "precio_inscripcion": 5000,
+                "cupos_maximos": 16,
+                "cupos_disponibles": 20,
+                "estado": "programado",
+            }
+        )
+        self.assertFalse(form_invalido.is_valid())
+        self.assertIn("codigo", form_invalido.errors)
+        self.assertIn("cupos_disponibles", form_invalido.errors)
+
+    def test_torneo_crear_y_editar_con_imagen(self):
+        with override_settings(MEDIA_ROOT=self.temp_media):
+            self.client.login(username="juez", password="password123")
+            afiche = generar_imagen_prueba("afiche_torneo.png")
+            resp = self.client.post(
+                reverse("catalogo:crear"),
+                data={
+                    "codigo": "NEW-999",
+                    "nombre": "Torneo Con Afiche",
+                    "franquicia": self.franquicia.id,
+                    "formato": "Standard",
+                    "fecha_evento": "2026-12-25T16:00",
+                    "lugar": "Suna Senso (Chillán)",
+                    "precio_inscripcion": 6000,
+                    "cupos_maximos": 24,
+                    "cupos_disponibles": 20,
+                    "estado": "programado",
+                    "activo": "on",
+                    "afiche": afiche,
+                },
+            )
+            self.assertRedirects(resp, reverse("catalogo:gestion"))
+            torneo = TorneoTCG.objects.get(codigo="NEW-999")
+            self.assertTrue(bool(torneo.afiche.name))
+
+            nuevo_afiche = generar_imagen_prueba("afiche_editado.jpg", formato="JPEG")
+            resp_edit = self.client.post(
+                reverse("catalogo:editar", args=[torneo.pk]),
+                data={
+                    "codigo": "NEW-999",
+                    "nombre": "Torneo Con Afiche Editado",
+                    "franquicia": self.franquicia.id,
+                    "formato": "Expanded",
+                    "fecha_evento": "2026-12-26T17:00",
+                    "lugar": "Rey Mago (Chillán)",
+                    "precio_inscripcion": 7000,
+                    "cupos_maximos": 24,
+                    "cupos_disponibles": 18,
+                    "estado": "programado",
+                    "activo": "on",
+                    "afiche": nuevo_afiche,
+                },
+            )
+            self.assertRedirects(resp_edit, reverse("catalogo:gestion"))
+            torneo.refresh_from_db()
+            self.assertEqual(torneo.nombre, "Torneo Con Afiche Editado")
+            self.assertIn("afiche_editado", torneo.afiche.name)
+
+    def test_franquicia_crud_completo_y_baja_logica_protect(self):
+        with override_settings(MEDIA_ROOT=self.temp_media):
+            self.client.login(username="juez", password="password123")
+
+            # Crear franquicia desde el sitio con logo multimedia
+            logo = generar_imagen_prueba("lorcana_logo.png")
+            resp_create = self.client.post(
+                reverse("catalogo:franquicia_crear"),
+                data={
+                    "nombre": "Disney Lorcana",
+                    "editorial": "Ravensburger",
+                    "descripcion": "Juego de cartas Disney.",
+                    "logo": logo,
+                    "activo": "on",
+                },
+            )
+            self.assertRedirects(resp_create, reverse("catalogo:franquicia_gestion"))
+            franq = FranquiciaTCG.objects.get(nombre="Disney Lorcana")
+            self.assertTrue(bool(franq.logo.name))
+
+            # Editar franquicia desde el sitio
+            resp_edit = self.client.post(
+                reverse("catalogo:franquicia_editar", args=[franq.pk]),
+                data={
+                    "nombre": "Disney Lorcana TCG",
+                    "editorial": "Ravensburger",
+                    "descripcion": "Reglamento actualizado.",
+                    "activo": "on",
+                },
+            )
+            self.assertRedirects(resp_edit, reverse("catalogo:franquicia_gestion"))
+            franq.refresh_from_db()
+            self.assertEqual(franq.nombre, "Disney Lorcana TCG")
+
+            # Eliminar franquicia sin torneos asociados -> borrado definitivo
+            resp_del = self.client.post(
+                reverse("catalogo:franquicia_eliminar", args=[franq.pk]),
+                data={"accion_baja": "eliminar"},
+            )
+            self.assertRedirects(resp_del, reverse("catalogo:franquicia_gestion"))
+            self.assertFalse(FranquiciaTCG.objects.filter(pk=franq.pk).exists())
+
+            # Eliminar franquicia CON torneos asociados -> baja lógica respetando PROTECT
+            resp_protect = self.client.post(
+                reverse("catalogo:franquicia_eliminar", args=[self.franquicia.pk]),
+                data={"accion_baja": "eliminar"},
+            )
+            self.assertRedirects(resp_protect, reverse("catalogo:franquicia_gestion"))
+            self.franquicia.refresh_from_db()
+            self.assertFalse(self.franquicia.activo)
+
+    def test_franquicia_form_validacion_nombre_duplicado(self):
+        form = FranquiciaTCGForm(
+            data={
+                "nombre": "pokémon tcg",
+                "editorial": "Nintendo",
+                "descripcion": "Duplicado.",
+                "activo": True,
+            }
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("nombre", form.errors)
+
+    def test_comando_poblar_datos(self):
+        call_command("poblar_datos")
+        self.assertGreaterEqual(FranquiciaTCG.objects.count(), 5)
+        self.assertGreaterEqual(TorneoTCG.objects.count(), 9)
+        self.assertTrue(User.objects.filter(username="admin", is_superuser=True).exists())
+        self.assertTrue(User.objects.filter(username="jugador1").exists())

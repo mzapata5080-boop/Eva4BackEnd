@@ -15,7 +15,7 @@
                 </a>
             </div>
 
-            <form method="post" novalidate>
+            <form method="post" enctype="multipart/form-data" novalidate>
                 {% csrf_token %}
 
                 {% if form.non_field_errors %}
@@ -80,6 +80,17 @@
                         <label class="form-label fw-bold">Estado Operativo</label>
                         {{ form.estado }}
                         {% if form.estado.errors %}<div class="text-danger small">{{ form.estado.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold" for="{{ form.afiche.id_for_label }}">Afiche / Banner del Evento (JPG, PNG, WEBP)</label>
+                        {{ form.afiche }}
+                        {% if form.afiche.errors %}<div class="text-danger small">{{ form.afiche.errors.0 }}</div>{% endif %}
+                        {% if torneo and torneo.afiche %}
+                        <div class="mt-2 d-flex align-items-center gap-2">
+                            <img src="{{ torneo.afiche.url }}" alt="Afiche actual de {{ torneo.nombre }}" class="rounded border" style="height: 54px; width: auto; object-fit: cover;">
+                            <small class="text-muted">Afiche actual cargado</small>
+                        </div>
+                        {% endif %}
                     </div>
                     <div class="col-12 pt-2">
                         <div class="form-check form-check-inline">

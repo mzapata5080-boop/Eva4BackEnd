@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ titulo }} | TCG League Master{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+            <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+                <h3 class="fw-bold mb-0 text-dark">
+                    <i class="bi bi-tags-fill text-warning me-2"></i>{{ titulo }}
+                </h3>
+                <a href="{% url 'catalogo:franquicia_gestion' %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i>Volver a Franquicias
+                </a>
+            </div>
+
+            <form method="post" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold" for="{{ form.nombre.id_for_label }}">Juego / Marca TCG *</label>
+                        {{ form.nombre }}
+                        {% if form.nombre.errors %}<div class="text-danger small">{{ form.nombre.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold" for="{{ form.editorial.id_for_label }}">Editorial / Creador *</label>
+                        {{ form.editorial }}
+                        {% if form.editorial.errors %}<div class="text-danger small">{{ form.editorial.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-bold" for="{{ form.descripcion.id_for_label }}">Reglamento General o Descripción</label>
+                        {{ form.descripcion }}
+                        {% if form.descripcion.errors %}<div class="text-danger small">{{ form.descripcion.errors.0 }}</div>{% endif %}
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-bold" for="{{ form.logo.id_for_label }}">Logo Oficial (JPG, PNG, WEBP)</label>
+                        {{ form.logo }}
+                        {% if form.logo.errors %}<div class="text-danger small">{{ form.logo.errors.0 }}</div>{% endif %}
+                        {% if franquicia and franquicia.logo %}
+                        <div class="mt-2 d-flex align-items-center gap-2">
+                            <img src="{{ franquicia.logo.url }}" alt="Logo de {{ franquicia.nombre }}" class="rounded border" style="height: 54px; width: auto; object-fit: contain;">
+                            <small class="text-muted">Logo actual cargado</small>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-12 pt-2">
+                        <div class="form-check">
+                            {{ form.activo }}
+                            <label class="form-check-label fw-bold" for="{{ form.activo.id_for_label }}">
+                                ¿Franquicia activa en catálogo público?
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                    <a href="{% url 'catalogo:franquicia_gestion' %}" class="btn btn-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-warning fw-bold px-4">{{ accion }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

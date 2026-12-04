@@ -15,13 +15,13 @@
                 <a href="{% url 'catalogo:lista' %}"
                     class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if not franquicia_seleccionada %}active bg-warning text-dark fw-bold{% endif %}">
                     <span>Todos los Torneos</span>
-                    <span class="badge rounded-pill bg-light text-dark border">{{ total_resultados }}</span>
+                    <span class="badge rounded-pill bg-light text-dark border">{{ total_todos_torneos }}</span>
                 </a>
                 {% for franq in franquicias %}
                 <a href="{% url 'catalogo:lista' %}?franquicia={{ franq.slug }}"
                     class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if franquicia_seleccionada == franq.slug %}active bg-warning text-dark fw-bold{% endif %}">
                     <span>{{ franq.nombre }}</span>
-                    <span class="badge rounded-pill bg-light text-dark border">{{ franq.torneos.count }}</span>
+                    <span class="badge rounded-pill bg-light text-dark border">{{ franq.torneos_activos }}</span>
                 </a>
                 {% endfor %}
             </div>
@@ -30,10 +30,15 @@
         {% if user.is_staff %}
         <div class="card bg-dark text-white p-3 rounded-3 shadow-sm mb-4">
             <h6 class="fw-bold text-warning mb-2"><i class="bi bi-shield-lock me-1"></i>Panel de Jueces</h6>
-            <p class="small text-secondary mb-3">Publica nuevos eventos o modifica cupos en tiempo real.</p>
-            <a href="{% url 'catalogo:crear' %}" class="btn btn-warning btn-sm w-100 fw-bold">
-                <i class="bi bi-plus-circle me-1"></i>Crear Nuevo Torneo
-            </a>
+            <p class="small text-secondary mb-3">Publica nuevos eventos, gestiona franquicias o modifica cupos en tiempo real.</p>
+            <div class="d-grid gap-2">
+                <a href="{% url 'catalogo:crear' %}" class="btn btn-warning btn-sm fw-bold">
+                    <i class="bi bi-plus-circle me-1"></i>Crear Nuevo Torneo
+                </a>
+                <a href="{% url 'catalogo:franquicia_gestion' %}" class="btn btn-outline-light btn-sm">
+                    <i class="bi bi-tags me-1"></i>Gestionar Franquicias
+                </a>
+            </div>
         </div>
         {% endif %}
     </div>
@@ -67,14 +72,35 @@
             </form>
         </div>
 
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <small class="text-muted">
+                {% if total_resultados > 0 %}
+                Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ total_resultados }} torneo(s)
+                {% else %}
+                0 torneos encontrados
+                {% endif %}
+            </small>
+            {% if page_obj.paginator.num_pages > 1 %}
+            <small class="text-muted">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</small>
+            {% endif %}
+        </div>
+
         <div class="row g-4 mb-4">
             {% for torneo in torneos %}
             <div class="col-md-6 col-xl-4">
                 <div class="card h-100 shadow-sm border bg-white">
                     <div class="bg-dark text-white p-3 text-center position-relative"
                         style="height: 140px; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                        {% if torneo.afiche %}
+                        <img src="{{ torneo.afiche.url }}" alt="Afiche de {{ torneo.nombre }}"
+                            class="img-fluid" style="object-fit: cover; width: 100%; height: 100%;">
+                        {% elif torneo.franquicia.logo %}
+                        <img src="{{ torneo.franquicia.logo.url }}" alt="Logo de {{ torneo.franquicia.nombre }}"
+                            class="img-fluid" style="object-fit: contain; width: 100%; height: 100%; padding: 1rem;">
+                        {% else %}
                         <img src="{% static torneo.franquicia.logo_static_path %}" alt="Logo de {{ torneo.franquicia.nombre }}"
                             class="img-fluid" style="object-fit: contain; width: 100%; height: 100%; padding: 1rem;">
+                        {% endif %}
                         <span
                             class="position-absolute top-0 start-0 m-2 badge bg-dark text-warning border border-warning">
                             {{ torneo.codigo }}
@@ -128,6 +154,44 @@
             </div>
             {% endfor %}
         </div>
+
+        {% if page_obj.paginator.num_pages > 1 %}
+        <nav aria-label="Paginación de torneos">
+            <ul class="pagination justify-content-center flex-wrap">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if franquicia_seleccionada %}&franquicia={{ franquicia_seleccionada }}{% endif %}{% if query_actual %}&q={{ query_actual|urlencode }}{% endif %}{% if orden_actual %}&orden={{ orden_actual }}{% endif %}" aria-label="Anterior">
+                        <i class="bi bi-chevron-left"></i> Anterior
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link"><i class="bi bi-chevron-left"></i> Anterior</span>
+                </li>
+                {% endif %}
+
+                {% for num in page_obj.paginator.page_range %}
+                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                    <a class="page-link" href="?page={{ num }}{% if franquicia_seleccionada %}&franquicia={{ franquicia_seleccionada }}{% endif %}{% if query_actual %}&q={{ query_actual|urlencode }}{% endif %}{% if orden_actual %}&orden={{ orden_actual }}{% endif %}">
+                        {{ num }}
+                    </a>
+                </li>
+                {% endfor %}
+
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if franquicia_seleccionada %}&franquicia={{ franquicia_seleccionada }}{% endif %}{% if query_actual %}&q={{ query_actual|urlencode }}{% endif %}{% if orden_actual %}&orden={{ orden_actual }}{% endif %}" aria-label="Siguiente">
+                        Siguiente <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+                {% else %}
+                <li class="page-item disabled">
+                    <span class="page-link">Siguiente <i class="bi bi-chevron-right"></i></span>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

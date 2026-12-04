@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+
+{% block title %}Confirmar Acción sobre Franquicia | TCG League Master{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white text-center">
+            <i class="bi bi-exclamation-triangle-fill text-warning display-3 mb-3"></i>
+            <h3 class="fw-bold mb-2">¿Gestionar baja de "{{ franquicia.nombre }}"?</h3>
+
+            {% if torneos_asociados > 0 %}
+            <div class="alert alert-warning text-start my-3">
+                <i class="bi bi-shield-exclamation me-1"></i>
+                Esta franquicia tiene <strong>{{ torneos_asociados }} torneo(s) asociado(s)</strong> protegidos por integridad referencial (<code>PROTECT</code>).
+                Para no perder historial ni provocar inconsistencias, puedes aplicar una <strong>baja lógica (desactivar)</strong> para ocultarla del catálogo público.
+            </div>
+            {% else %}
+            <p class="text-muted mb-4">
+                No existen torneos asociados a <strong class="text-dark">{{ franquicia.nombre }}</strong>.
+                Puedes eliminarla definitivamente o desactivarla de manera lógica.
+            </p>
+            {% endif %}
+
+            <form method="post" class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+                {% csrf_token %}
+                <a href="{% url 'catalogo:franquicia_gestion' %}" class="btn btn-secondary px-4">Cancelar</a>
+                <button type="submit" name="accion_baja" value="desactivar" class="btn btn-warning fw-bold px-4">
+                    <i class="bi bi-eye-slash me-1"></i>Desactivar (Baja Lógica)
+                </button>
+                {% if torneos_asociados == 0 %}
+                <button type="submit" name="accion_baja" value="eliminar" class="btn btn-danger fw-bold px-4">
+                    <i class="bi bi-trash me-1"></i>Eliminar Definitivamente
+                </button>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

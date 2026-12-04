@@ -11,7 +11,7 @@
 </head>
 <body class="d-flex flex-column min-vh-100">
     <!-- Navbar estilo TorneosTCG -->
-    <nav class="navbar navbar-expand-lg navbar-light navbar-tcg sticky-top py-2">
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-tcg sticky-top py-2">
         <div class="container">
             <a class="navbar-brand navbar-brand-logo me-3" href="{% url 'core:inicio' %}">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 60" height="38" style="vertical-align: middle;">
@@ -78,6 +78,9 @@
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="{% url 'catalogo:gestion' %}">Backoffice de Torneos</a></li>
                             <li><a class="dropdown-item" href="{% url 'catalogo:crear' %}">Crear Nuevo Torneo</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{% url 'catalogo:franquicia_gestion' %}">Gestión de Franquicias TCG</a></li>
+                            <li><a class="dropdown-item" href="{% url 'catalogo:franquicia_crear' %}">Crear Nueva Franquicia</a></li>
                         </ul>
                     </li>
                     {% endif %}

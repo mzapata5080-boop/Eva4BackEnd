@@ -41,6 +41,9 @@ class Command(BaseCommand):
             ("PKM-CHI-02", "Liga Pokémon Gym Battle", franq_map["Pokémon TCG"], "Expanded", ahora + timedelta(days=6), "Suna Senso (Chillán)", 4000, 20, 16, False),
             ("YGO-CHI-01", "Locals Yu-Gi-Oh! Chillán", franq_map["Yu-Gi-Oh! TCG"], "Advanced Format", ahora + timedelta(days=8), "La Ira (Chillán)", 4500, 24, 18, False),
             ("OPC-CHI-02", "Flagship Qualifier One Piece", franq_map["One Piece Card Game"], "Standard", ahora + timedelta(days=10), "Rey Mago (Chillán)", 7000, 32, 30, False),
+            ("DBS-CHI-01", "Torneo Z-Awakening Dragon Ball", franq_map["Dragon Ball Super Card Game"], "Masters", ahora + timedelta(days=12), "Suna Senso (Chillán)", 4500, 16, 14, False),
+            ("MTG-CHI-02", "Modern Showdown Chillán", franq_map["Magic: The Gathering"], "Modern", ahora + timedelta(days=14), "La Ira (Chillán)", 6500, 24, 20, False),
+            ("YGO-CHI-02", "OTS Championship Qualifier", franq_map["Yu-Gi-Oh! TCG"], "Advanced Format", ahora + timedelta(days=16), "Rey Mago (Chillán)", 8000, 32, 24, True),
         ]
 
         for cod, nom, franq, form, fecha, lug, prec, max_c, disp_c, dest in torneos_data:
